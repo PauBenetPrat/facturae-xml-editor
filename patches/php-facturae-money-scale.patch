@@ -1,0 +1,255 @@
+--- a/src/Invoice.php
++++ b/src/Invoice.php
+@@ -55,6 +55,8 @@
+     private array $generalCharges = [];
+     /** @var Attachment[] */
+     private array $attachments = [];
++    /** Decimal places for monetary amounts in lines and XML (FacturaE); default 2. */
++    private int $moneyScale = 2;
+ 
+     private function __construct(string $number)
+     {
+@@ -130,6 +132,16 @@
+     public function buyer(Party $buyer): self
+     {
+         $this->buyer = $buyer;
++        return $this;
++    }
++
++    public function moneyScale(int $digits): self
++    {
++        if ($digits < 2 || $digits > 8) {
++            throw new \InvalidArgumentException('moneyScale must be between 2 and 8.');
++        }
++        $this->moneyScale = $digits;
++
+         return $this;
+     }
+ 
+@@ -185,6 +197,7 @@
+             discount           : $discount,
+             detailedDescription: $detailedDescription,
+             unitOfMeasure      : $unit,
++            moneyScale         : $this->moneyScale,
+         );
+ 
+         return $this;
+@@ -215,6 +228,7 @@
+             unitOfMeasure            : $unit,
+             specialTaxableEvent      : SpecialTaxableEvent::Exempt,
+             specialTaxableEventReason: $reason,
++            moneyScale               : $this->moneyScale,
+         );
+ 
+         return $this;
+@@ -247,6 +261,7 @@
+             unitOfMeasure            : $unit,
+             specialTaxableEvent      : $specialTaxableEvent,
+             specialTaxableEventReason: $specialTaxableEventReason,
++            moneyScale               : $this->moneyScale,
+         );
+ 
+         return $this;
+@@ -514,6 +529,11 @@
+         return $this->currency;
+     }
+ 
++    public function getMoneyScale(): int
++    {
++        return $this->moneyScale;
++    }
++
+     public function getDescription(): ?string
+     {
+         return $this->description;
+--- a/src/Entities/Line.php
++++ b/src/Entities/Line.php
+@@ -20,6 +20,7 @@
+      * @param UnitOfMeasure|null   $unitOfMeasure
+      * @param SpecialTaxableEvent|null $specialTaxableEvent
+      * @param string|null          $specialTaxableEventReason  Motivo de la fiscalidad especial
++     * @param int                  $moneyScale Decimal places for line gross and discount amounts
+      */
+     public function __construct(
+         public readonly string                  $description,
+@@ -32,6 +33,7 @@
+         public readonly ?UnitOfMeasure          $unitOfMeasure = null,
+         public readonly ?SpecialTaxableEvent    $specialTaxableEvent = null,
+         public readonly ?string                 $specialTaxableEventReason = null,
++        public readonly int                     $moneyScale = 2,
+     ) {}
+ 
+     /**
+@@ -39,12 +41,13 @@
+      */
+     public function grossAmount(): float
+     {
++        $s = $this->moneyScale;
+         $total = $this->quantity * $this->unitPrice;
+ 
+         if ($this->discount !== null && $this->discount > 0) {
+-            $total -= round($total * $this->discount / 100, 2);
++            $total -= round($total * $this->discount / 100, $s);
+         }
+ 
+-        return round($total, 2);
++        return round($total, $s);
+     }
+ }
+--- a/src/Exporter/XmlExporter.php
++++ b/src/Exporter/XmlExporter.php
+@@ -16,9 +16,12 @@
+ {
+     private DOMDocument $dom;
+     private string      $ns;
++    /** @see Invoice::getMoneyScale() */
++    private int $moneyScale = 2;
+ 
+     public function export(Invoice $invoice): string
+     {
++        $this->moneyScale        = $invoice->getMoneyScale();
+         $this->dom               = new DOMDocument('1.0', 'UTF-8');
+         $this->dom->formatOutput = true;
+         $this->ns                = $invoice->getSchema()->xmlNamespace();
+@@ -352,9 +355,9 @@
+                 $disc->appendChild($this->el('DiscountReason', $d['reason']));
+                 if (isset($d['rate'])) {
+                     $disc->appendChild($this->el('DiscountRate', $this->money($d['rate'])));
+-                    $amount = round($gross * $d['rate'] / 100, 2);
++                    $amount = round($gross * $d['rate'] / 100, $this->moneyScale);
+                 } else {
+-                    $amount = round($d['amount'], 2);
++                    $amount = round($d['amount'], $this->moneyScale);
+                 }
+                 $disc->appendChild($this->el('DiscountAmount', $this->money($amount)));
+                 $totalDiscounts += $amount;
+@@ -372,9 +375,9 @@
+                 $charge->appendChild($this->el('ChargeReason', $c['reason']));
+                 if (isset($c['rate'])) {
+                     $charge->appendChild($this->el('ChargeRate', $this->money($c['rate'])));
+-                    $amount = round($gross * $c['rate'] / 100, 2);
++                    $amount = round($gross * $c['rate'] / 100, $this->moneyScale);
+                 } else {
+-                    $amount = round($c['amount'], 2);
++                    $amount = round($c['amount'], $this->moneyScale);
+                 }
+                 $charge->appendChild($this->el('ChargeAmount', $this->money($amount)));
+                 $totalCharges += $amount;
+@@ -426,7 +429,7 @@
+                 $disc->appendChild($this->el('DiscountReason', 'Descuento'));
+                 $disc->appendChild($this->el('DiscountRate', $this->money($line->discount)));
+                 $disc->appendChild($this->el('DiscountAmount', $this->money(
+-                    round($line->quantity * $line->unitPrice * $line->discount / 100, 2)
++                    round($line->quantity * $line->unitPrice * $line->discount / 100, $this->moneyScale)
+                 )));
+             }
+ 
+@@ -457,13 +460,13 @@
+                 $zeroTax = $this->el('Tax');
+                 $el->appendChild($zeroTax);
+                 $zeroTax->appendChild($this->el('TaxTypeCode', '01'));
+-                $zeroTax->appendChild($this->el('TaxRate', '0.00'));
++                $zeroTax->appendChild($this->el('TaxRate', $this->money(0.0)));
+                 $tb = $this->el('TaxableBase');
+                 $zeroTax->appendChild($tb);
+                 $tb->appendChild($this->el('TotalAmount', $this->money($line->grossAmount())));
+                 $ta = $this->el('TaxAmount');
+                 $zeroTax->appendChild($ta);
+-                $ta->appendChild($this->el('TotalAmount', '0.00'));
++                $ta->appendChild($this->el('TotalAmount', $this->money(0.0)));
+             }
+ 
+             // XSD sequence after TaxesOutputs: AdditionalLineItemInformation → SpecialTaxableEvent → ArticleCode
+@@ -495,14 +498,14 @@
+ 
+         $taxAmount = $this->el('TaxAmount');
+         $el->appendChild($taxAmount);
+-        $taxAmount->appendChild($this->el('TotalAmount', $this->money(round($base * $tax->rate / 100, 2))));
++        $taxAmount->appendChild($this->el('TotalAmount', $this->money(round($base * $tax->rate / 100, $this->moneyScale))));
+ 
+         if ($tax->surchargeRate !== null && $tax->surchargeRate > 0) {
+             $el->appendChild($this->el('EquivalenceSurcharge', $this->money($tax->surchargeRate)));
+ 
+             $sa = $this->el('EquivalenceSurchargeAmount');
+             $el->appendChild($sa);
+-            $sa->appendChild($this->el('TotalAmount', $this->money(round($base * $tax->surchargeRate / 100, 2))));
++            $sa->appendChild($this->el('TotalAmount', $this->money(round($base * $tax->surchargeRate / 100, $this->moneyScale))));
+         }
+     }
+ 
+@@ -531,11 +534,11 @@
+             if ($payment->amount !== null) {
+                 $installmentAmount = $payment->amount;
+             } elseif ($payment->isSplitPayment()) {
+-                $installmentAmount = round($total / $payment->totalInstallments, 2);
++                $installmentAmount = round($total / $payment->totalInstallments, $this->moneyScale);
+                 // Ajuste del ultimo plazo para cuadrar centimos
+                 if ($payment->installmentIndex === $payment->totalInstallments - 1) {
+-                    $previousSum       = round($total / $payment->totalInstallments, 2) * ($payment->totalInstallments - 1);
+-                    $installmentAmount = round($total - $previousSum, 2);
++                    $previousSum       = round($total / $payment->totalInstallments, $this->moneyScale) * ($payment->totalInstallments - 1);
++                    $installmentAmount = round($total - $previousSum, $this->moneyScale);
+                 }
+             } else {
+                 $installmentAmount = $total;
+@@ -620,10 +623,10 @@
+ 
+                 $base                    = $line->grossAmount();
+                 $grouped[$key]['base']   += $base;
+-                $grouped[$key]['amount'] += round($base * $tax->rate / 100, 2);
++                $grouped[$key]['amount'] += round($base * $tax->rate / 100, $this->moneyScale);
+ 
+                 if ($tax->surchargeRate !== null && $tax->surchargeRate > 0) {
+-                    $grouped[$key]['surchargeAmount'] += round($base * $tax->surchargeRate / 100, 2);
++                    $grouped[$key]['surchargeAmount'] += round($base * $tax->surchargeRate / 100, $this->moneyScale);
+                 }
+             }
+         }
+@@ -648,7 +651,7 @@
+         foreach ($lines as $line) {
+             foreach ($line->taxes as $tax) {
+                 if ($tax->isWithholding === $withheld) {
+-                    $total += round($line->grossAmount() * $tax->rate / 100, 2);
++                    $total += round($line->grossAmount() * $tax->rate / 100, $this->moneyScale);
+                 }
+             }
+         }
+@@ -664,7 +667,7 @@
+         foreach ($lines as $line) {
+             foreach ($line->taxes as $tax) {
+                 if (!$tax->isWithholding && $tax->surchargeRate !== null && $tax->surchargeRate > 0) {
+-                    $total += round($line->grossAmount() * $tax->surchargeRate / 100, 2);
++                    $total += round($line->grossAmount() * $tax->surchargeRate / 100, $this->moneyScale);
+                 }
+             }
+         }
+@@ -679,15 +682,15 @@
+         $totalDiscounts = 0.0;
+         foreach ($invoice->getGeneralDiscounts() as $d) {
+             $totalDiscounts += isset($d['rate'])
+-                ? round($gross * $d['rate'] / 100, 2)
+-                : round($d['amount'], 2);
++                ? round($gross * $d['rate'] / 100, $this->moneyScale)
++                : round($d['amount'], $this->moneyScale);
+         }
+ 
+         $totalCharges = 0.0;
+         foreach ($invoice->getGeneralCharges() as $c) {
+             $totalCharges += isset($c['rate'])
+-                ? round($gross * $c['rate'] / 100, 2)
+-                : round($c['amount'], 2);
++                ? round($gross * $c['rate'] / 100, $this->moneyScale)
++                : round($c['amount'], $this->moneyScale);
+         }
+ 
+         $grossBeforeTaxes = $gross - $totalDiscounts + $totalCharges;
+@@ -716,6 +719,8 @@
+ 
+     private function money(float $value): string
+     {
+-        return number_format(round($value, 2), 2, '.', '');
++        $s = $this->moneyScale;
++
++        return number_format(round($value, $s), $s, '.', '');
+     }
+ }

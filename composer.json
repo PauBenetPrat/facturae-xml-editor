@@ -1,0 +1,36 @@
+{
+    "name": "paubenetprat/facturae-xml-editor",
+    "description": "Editor web de factures FacturaE amb exportació XML (sense firma XAdES)",
+    "license": "MIT",
+    "type": "project",
+    "autoload": {
+        "psr-4": {
+            "Paubenetprat\\XmlGenerator\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Pau Benet Prat",
+            "email": "pbenetprat@cegid.com"
+        }
+    ],
+    "require": {
+        "php-facturae/php-facturae": "^1.0",
+        "cweagans/composer-patches": "^1.7"
+    },
+    "config": {
+        "allow-plugins": {
+            "cweagans/composer-patches": true
+        }
+    },
+    "extra": {
+        "patches": {
+            "php-facturae/php-facturae": {
+                "Money scale for IVA inclòs (4dp)": "patches/php-facturae-money-scale.patch"
+            }
+        }
+    },
+    "scripts": {
+        "serve": "php -S localhost:8080 -t public"
+    }
+}

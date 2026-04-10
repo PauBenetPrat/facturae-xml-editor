@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="ca" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Editor FacturaE · XML</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('facturae-theme');
+        if (t !== 'light' && t !== 'dark') {
+          t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --field-bg: #0f1419;
+      --border: #2d3a4d;
+      --text: #e8ecf1;
+      --muted: #8b9cb3;
+      --accent: #3d9aed;
+      --danger: #e85d5d;
+      --ok: #5dd39e;
+      --btn-secondary-bg: #2d3a4d;
+      --error-bg: rgba(232, 93, 93, 0.12);
+      --error-border: var(--danger);
+      --error-text: #ffb4b4;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #eef1f6;
+      --panel: #ffffff;
+      --field-bg: #f8fafc;
+      --border: #c5d0de;
+      --text: #15202b;
+      --muted: #5a6d82;
+      --accent: #1565c0;
+      --danger: #c62828;
+      --ok: #1b7a4c;
+      --btn-secondary-bg: #dce4ee;
+      --error-bg: rgba(198, 40, 40, 0.1);
+      --error-border: #e57373;
+      --error-text: #8b1a1a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      line-height: 1.5;
+      padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 3rem;
+    }
+    h1 { font-size: 1.35rem; font-weight: 600; margin: 0 0 0.25rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+    section h2 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 0.75rem;
+    }
+    .grid {
+      display: grid;
+      gap: 0.65rem 1rem;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    a { color: var(--accent); }
+    a:hover { text-decoration: underline; }
+    input, select, textarea {
+      background: var(--field-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 0.45rem 0.55rem;
+      font-size: 0.95rem;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td { padding: 0.4rem 0.35rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 1rem; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 0.55rem 1rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: var(--btn-secondary-bg); color: var(--text); }
+    .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+    .btn-small { padding: 0.25rem 0.5rem; font-size: 0.8rem; }
+    #errors {
+      display: none;
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      color: var(--error-text);
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      white-space: pre-wrap;
+    }
+    #errors.visible { display: block; }
+    .row-actions { display: flex; gap: 0.35rem; }
+    .hidden { display: none !important; }
+    .layout {
+      display: grid;
+      gap: 1rem;
+      align-items: start;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 960px) {
+      .layout { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); }
+    }
+    .totals-aside {
+      position: sticky;
+      top: 1rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.15rem;
+    }
+    .totals-aside h2 { margin: 0 0 0.75rem; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .totals-aside dl { margin: 0; font-size: 0.88rem; }
+    .totals-aside dt { color: var(--muted); margin-top: 0.45rem; }
+    .totals-aside dt:first-of-type { margin-top: 0; }
+    .totals-aside dd { margin: 0.1rem 0 0; font-variant-numeric: tabular-nums; }
+    .totals-aside .sep { margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }
+    .totals-aside .grand { margin-top: 0.5rem; padding-top: 0.65rem; border-top: 2px solid var(--accent); font-weight: 600; font-size: 1.1rem; color: var(--ok); }
+    .totals-aside .note { font-size: 0.75rem; color: var(--muted); margin-top: 0.75rem; line-height: 1.35; }
+    .line-options { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-bottom: 0.75rem; }
+    .line-options label { flex-direction: row; align-items: center; gap: 0.45rem; cursor: pointer; }
+    #price-col-label::after { content: ' (sense IVA)'; font-weight: normal; color: var(--muted); font-size: 0.75rem; }
+    body.prices-iva #price-col-label::after { content: ' (amb IVA)'; }
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      margin-bottom: 0.25rem;
+    }
+    .page-header .lead { flex: 1; min-width: min(100%, 20rem); }
+    .theme-toggle {
+      flex-shrink: 0;
+      padding: 0.45rem 0.85rem;
+      font-size: 0.85rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      font-weight: 500;
+    }
+    .theme-toggle:hover { filter: brightness(1.06); }
+    .theme-toggle:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    @media (max-width: 640px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <div class="lead">
+      <h1>Editor FacturaE</h1>
+      <p class="sub">Emissor, receptor opcional, línies (descompte per % o import), descomptes globals i exportació XML (sense firma).</p>
+    </div>
+    <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">Tema</button>
+  </header>
+
+  <div id="errors" role="alert"></div>
+
+  <form id="invoice-form">
+    <div class="layout">
+    <div class="main-col">
+    <section>
+      <h2>Factura</h2>
+      <div class="grid">
+        <label>Número <input name="inv_number" type="text" required value="1"></label>
+        <label>Sèrie <input name="inv_series" type="text" value="A"></label>
+        <label>Data <input name="inv_date" type="date" required></label>
+      </div>
+    </section>
+
+    <section id="seller-section">
+      <h2>Emissor</h2>
+      <div class="grid">
+        <label>Tipus
+          <select name="seller_type" id="seller_type">
+            <option value="company">Empresa</option>
+            <option value="person">Persona física</option>
+          </select>
+        </label>
+        <label>NIF / NIF-IVA <input name="seller_tax" type="text" required autocomplete="off"></label>
+        <label id="seller_name_label">Raó social <input name="seller_name" type="text" required></label>
+        <label id="seller_first_wrap" class="hidden">Nom <input name="seller_first" type="text"></label>
+        <label id="seller_last_wrap" class="hidden">Cognoms <input name="seller_last" type="text"></label>
+        <label>Comercial (opc.) <input name="seller_trade" type="text"></label>
+        <label>Email (opc.) <input name="seller_email" type="email"></label>
+        <label>Carrer <input name="seller_street" type="text" required></label>
+        <label>C.P. <input name="seller_cp" type="text" required></label>
+        <label>Població <input name="seller_town" type="text" required></label>
+        <label>Província <input name="seller_province" type="text" required></label>
+        <label>País (ISO) <input name="seller_country" type="text" value="ESP" maxlength="3"></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Client (receptor)</h2>
+      <label style="flex-direction:row;align-items:center;gap:0.5rem;margin-bottom:0.75rem;cursor:pointer;">
+        <input type="checkbox" name="include_buyer" id="include_buyer" checked>
+        <span>Incloure dades del receptor</span>
+      </label>
+      <p class="sub" style="margin:-0.25rem 0 0.75rem;font-size:0.8rem;">Si el desmarques, la secció del receptor no sortirà a l’XML (pot no validar contra l’XSD oficial de FacturaE).</p>
+      <div id="buyer-fields" class="grid">
+        <label>Tipus
+          <select name="buyer_type" id="buyer_type">
+            <option value="company">Empresa</option>
+            <option value="person">Persona física</option>
+          </select>
+        </label>
+        <label>NIF / NIF-IVA <input name="buyer_tax" type="text" autocomplete="off"></label>
+        <label id="buyer_name_label">Raó social <input name="buyer_name" type="text"></label>
+        <label id="buyer_first_wrap" class="hidden">Nom <input name="buyer_first" type="text"></label>
+        <label id="buyer_last_wrap" class="hidden">Cognoms <input name="buyer_last" type="text"></label>
+        <label>Email (opc.) <input name="buyer_email" type="email"></label>
+        <label>Carrer <input name="buyer_street" type="text"></label>
+        <label>C.P. <input name="buyer_cp" type="text"></label>
+        <label>Població <input name="buyer_town" type="text"></label>
+        <label>Província <input name="buyer_province" type="text"></label>
+        <label>País (ISO) <input name="buyer_country" type="text" value="ESP" maxlength="3"></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Línies</h2>
+      <div class="line-options">
+        <label>
+          <input type="checkbox" name="unit_prices_include_vat" id="unit_prices_include_vat">
+          Preus unitaris amb IVA inclòs (es desglossa a net per al XML)
+        </label>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Descripció</th>
+            <th>Qtat</th>
+            <th id="price-col-label">Preu u.</th>
+            <th>IVA %</th>
+            <th>IRPF %</th>
+            <th>Descompte</th>
+            <th>Exenta</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="lines-body"></tbody>
+      </table>
+      <button type="button" class="btn-secondary btn-small" id="add-line">+ Línia</button>
+    </section>
+
+    <section>
+      <h2>Descomptes generals</h2>
+      <div id="discounts-wrap"></div>
+      <button type="button" class="btn-secondary btn-small" id="add-discount">+ Descompte</button>
+    </section>
+
+    <section>
+      <h2>Càrrecs generals</h2>
+      <div id="charges-wrap"></div>
+      <button type="button" class="btn-secondary btn-small" id="add-charge">+ Càrrec</button>
+    </section>
+
+    <section>
+      <h2>Pagament (opcional)</h2>
+      <div class="grid">
+        <label>Mitjà
+          <select name="pay_type" id="pay_type">
+            <option value="none">Sense detall de pagament</option>
+            <option value="transfer">Transferència</option>
+            <option value="cash">Efectiu</option>
+            <option value="card">Targeta</option>
+            <option value="direct_debit">Domiciliació</option>
+          </select>
+        </label>
+        <label id="iban-wrap" class="hidden">IBAN <input name="pay_iban" type="text" placeholder="ES12..."></label>
+        <label>Venciment <input name="pay_due" type="date"></label>
+        <label>Import plaç (opc.) <input name="pay_amount" type="number" step="0.01" placeholder="Buit = total"></label>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button type="submit" class="btn-primary">Generar i descarregar XML</button>
+      <button type="button" class="btn-secondary" id="load-defaults">Carregar valors per defecte (emissor)</button>
+    </div>
+    </div>
+
+    <aside class="totals-aside" aria-live="polite">
+      <h2>Totals (previsualització)</h2>
+      <dl id="totals-dl">
+        <dt>Base imposable (línies)</dt><dd id="t-base-lines">—</dd>
+        <dt>Descomptes generals</dt><dd id="t-gen-disc">—</dd>
+        <dt>Càrrecs generals</dt><dd id="t-gen-charge">—</dd>
+        <dt class="sep">Base abans d’impostos sobre línies</dt><dd id="t-base-net">—</dd>
+        <dt>IVA</dt><dd id="t-vat">—</dd>
+        <dt>IRPF retingut</dt><dd id="t-irpf">—</dd>
+        <dt class="grand">Total factura</dt><dd class="grand" id="t-total">—</dd>
+      </dl>
+      <p class="note">Els totals es recalculen en viu i coincideixen amb la lògica d’exportació (descomptes de línia, descomptes globals sobre la suma de bases de línia, etc.).</p>
+    </aside>
+    </div>
+  </form>
+
+  <script>
+    const $ = (sel) => document.querySelector(sel);
+    const linesBody = $('#lines-body');
+    const discountsWrap = $('#discounts-wrap');
+    const chargesWrap = $('#charges-wrap');
+    const errorsEl = $('#errors');
+
+    function syncThemeButton() {
+      const btn = $('#theme-toggle');
+      if (!btn) return;
+      const light = document.documentElement.dataset.theme === 'light';
+      btn.setAttribute('aria-pressed', light ? 'true' : 'false');
+      btn.setAttribute('aria-label', light ? 'Canviar a tema fosc' : 'Canviar a tema clar');
+      btn.textContent = light ? '🌙 Fosc' : '☀️ Clar';
+    }
+    $('#theme-toggle').addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = next;
+      try {
+        localStorage.setItem('facturae-theme', next);
+      } catch (e) {}
+      syncThemeButton();
+    });
+    syncThemeButton();
+
+    function showErrors(messages) {
+      errorsEl.textContent = Array.isArray(messages) ? messages.join('\n') : String(messages);
+      errorsEl.classList.add('visible');
+    }
+    function clearErrors() {
+      errorsEl.textContent = '';
+      errorsEl.classList.remove('visible');
+    }
+
+    function togglePersonFields(selectId, prefix) {
+      const isPerson = $(selectId).value === 'person';
+      $(`#${prefix}_name_label`).firstChild.textContent = isPerson ? 'Nom' : 'Raó social';
+      $(`#${prefix}_first_wrap`).classList.toggle('hidden', !isPerson);
+      $(`#${prefix}_last_wrap`).classList.toggle('hidden', !isPerson);
+    }
+    $('#seller_type').addEventListener('change', () => togglePersonFields('#seller_type', 'seller'));
+    $('#buyer_type').addEventListener('change', () => togglePersonFields('#buyer_type', 'buyer'));
+
+    function syncBuyerSection() {
+      const on = $('#include_buyer').checked;
+      $('#buyer-fields').classList.toggle('hidden', !on);
+    }
+    $('#include_buyer').addEventListener('change', syncBuyerSection);
+    syncBuyerSection();
+
+    $('#pay_type').addEventListener('change', () => {
+      const t = $('#pay_type').value;
+      $('#iban-wrap').classList.toggle('hidden', t !== 'transfer' && t !== 'direct_debit');
+    });
+
+    function lineRow(data = {}) {
+      const tr = document.createElement('tr');
+      const dm = data.discountMode || (data.discountAmount != null && data.discountAmount !== '' ? 'amount' : (data.discount != null && data.discount !== '' ? 'percent' : 'none'));
+      const dv = dm === 'amount' ? (data.discountAmount ?? '') : (data.discount ?? '');
+      tr.innerHTML = `
+        <td><input type="text" name="line_desc" value="${escapeAttr(data.description || '')}" required style="width:100%;min-width:140px"></td>
+        <td><input type="number" name="line_qty" value="${data.quantity ?? 1}" step="any" min="0" style="width:4rem"></td>
+        <td><input type="number" name="line_price" value="${data.unitPrice ?? ''}" step="0.01" required style="width:5rem"></td>
+        <td><input type="number" name="line_vat" value="${data.vat ?? 21}" step="0.01" style="width:4rem" class="vat-input"></td>
+        <td><input type="number" name="line_irpf" value="${data.irpf ?? ''}" step="0.01" style="width:4rem" placeholder="—"></td>
+        <td style="white-space:nowrap">
+          <select name="line_disc_mode" class="line-disc-mode" style="width:3.2rem;font-size:0.8rem">
+            <option value="none" ${dm === 'none' ? 'selected' : ''}>—</option>
+            <option value="percent" ${dm === 'percent' ? 'selected' : ''}>%</option>
+            <option value="amount" ${dm === 'amount' ? 'selected' : ''}>€</option>
+          </select>
+          <input type="number" name="line_disc_val" value="${dv === '' ? '' : dv}" step="0.01" style="width:4.5rem" class="line-disc-val" placeholder="—">
+        </td>
+        <td><input type="checkbox" name="line_exempt" class="exempt-cb"></td>
+        <td><button type="button" class="btn-danger btn-small line-remove">×</button></td>
+      `;
+      const exemptCb = tr.querySelector('.exempt-cb');
+      const vatInput = tr.querySelector('.vat-input');
+      const discMode = tr.querySelector('.line-disc-mode');
+      const discVal = tr.querySelector('.line-disc-val');
+      function syncExempt() {
+        const ex = exemptCb.checked;
+        vatInput.disabled = ex;
+        if (ex) vatInput.value = '';
+      }
+      exemptCb.addEventListener('change', syncExempt);
+      syncExempt();
+      tr.querySelector('.line-remove').addEventListener('click', () => { tr.remove(); refreshTotals(); });
+      return tr;
+    }
+
+    function escapeAttr(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    }
+
+    function addDiscountRow(data = {}) {
+      const div = document.createElement('div');
+      div.className = 'grid';
+      div.style.marginBottom = '0.5rem';
+      div.innerHTML = `
+        <label>Motiu <input type="text" class="gd-reason" value="${escapeAttr(data.reason || '')}"></label>
+        <label>% <input type="number" class="gd-rate" step="0.01" placeholder="—" value="${data.rate ?? ''}"></label>
+        <label>Import € <input type="number" class="gd-amount" step="0.01" placeholder="—" value="${data.amount ?? ''}"></label>
+        <label style="align-self:end"><button type="button" class="btn-danger btn-small gd-remove">Eliminar</button></label>
+      `;
+      div.querySelector('.gd-remove').addEventListener('click', () => { div.remove(); refreshTotals(); });
+      discountsWrap.appendChild(div);
+      refreshTotals();
+    }
+
+    function addChargeRow(data = {}) {
+      const div = document.createElement('div');
+      div.className = 'grid';
+      div.style.marginBottom = '0.5rem';
+      div.innerHTML = `
+        <label>Motiu <input type="text" class="gc-reason" value="${escapeAttr(data.reason || '')}"></label>
+        <label>% <input type="number" class="gc-rate" step="0.01" placeholder="—" value="${data.rate ?? ''}"></label>
+        <label>Import € <input type="number" class="gc-amount" step="0.01" placeholder="—" value="${data.amount ?? ''}"></label>
+        <label style="align-self:end"><button type="button" class="btn-danger btn-small gc-remove">Eliminar</button></label>
+      `;
+      div.querySelector('.gc-remove').addEventListener('click', () => { div.remove(); refreshTotals(); });
+      chargesWrap.appendChild(div);
+      refreshTotals();
+    }
+
+    $('#add-line').addEventListener('click', () => {
+      linesBody.appendChild(lineRow({ unitPrice: 0, vat: 21 }));
+      refreshTotals();
+    });
+    $('#add-discount').addEventListener('click', () => addDiscountRow({ reason: 'Descompte' }));
+    $('#add-charge').addEventListener('click', () => addChargeRow({ reason: 'Port' }));
+
+    function collectParty(prefix, typeField) {
+      const type = $(typeField).value;
+      const base = {
+        type,
+        taxNumber: $(`[name="${prefix}_tax"]`).value.trim(),
+        email: $(`[name="${prefix}_email"]`).value.trim() || null,
+        address: {
+          street: $(`[name="${prefix}_street"]`).value.trim(),
+          postalCode: $(`[name="${prefix}_cp"]`).value.trim(),
+          town: $(`[name="${prefix}_town"]`).value.trim(),
+          province: $(`[name="${prefix}_province"]`).value.trim(),
+          countryCode: $(`[name="${prefix}_country"]`).value.trim() || 'ESP',
+        },
+      };
+      if (type === 'person') {
+        base.name = $(`[name="${prefix}_name"]`).value.trim();
+        base.firstSurname = $(`[name="${prefix}_first"]`).value.trim();
+        base.lastSurname = $(`[name="${prefix}_last"]`).value.trim() || null;
+      } else {
+        base.name = $(`[name="${prefix}_name"]`).value.trim();
+        const trade = $(`[name="seller_trade"]`);
+        if (prefix === 'seller' && trade && trade.value.trim()) {
+          base.tradeName = trade.value.trim();
+        }
+      }
+      return base;
+    }
+
+    function collectLines() {
+      const rows = linesBody.querySelectorAll('tr');
+      const lines = [];
+      rows.forEach((tr) => {
+        const desc = tr.querySelector('[name="line_desc"]')?.value?.trim();
+        if (!desc) return;
+        const exempt = tr.querySelector('.exempt-cb')?.checked;
+        const qty = parseFloat(tr.querySelector('[name="line_qty"]')?.value) || 1;
+        const price = parseFloat(tr.querySelector('[name="line_price"]')?.value);
+        const irpfVal = tr.querySelector('[name="line_irpf"]')?.value;
+        const discMode = tr.querySelector('[name="line_disc_mode"]')?.value || 'none';
+        const discVal = tr.querySelector('[name="line_disc_val"]')?.value;
+        const line = {
+          description: desc,
+          quantity: qty,
+          unitPrice: price,
+          exempt: !!exempt,
+        };
+        if (exempt) {
+          line.exemptReason = 'Operació exempta';
+        } else {
+          const vat = parseFloat(tr.querySelector('[name="line_vat"]')?.value);
+          if (!Number.isNaN(vat)) line.vat = vat;
+        }
+        if (irpfVal !== '' && !Number.isNaN(parseFloat(irpfVal))) line.irpf = parseFloat(irpfVal);
+        if (discMode !== 'none' && discVal !== '' && !Number.isNaN(parseFloat(discVal))) {
+          const v = parseFloat(discVal);
+          if (discMode === 'percent') {
+            line.discountMode = 'percent';
+            line.discount = v;
+          } else {
+            line.discountMode = 'amount';
+            line.discountAmount = v;
+          }
+        }
+        lines.push(line);
+      });
+      return lines;
+    }
+
+    function collectAdjustments(container, reasonClass, rateClass, amountClass) {
+      const out = [];
+      container.querySelectorAll('.grid').forEach((div) => {
+        const reason = div.querySelector(reasonClass)?.value?.trim();
+        if (!reason) return;
+        const r = div.querySelector(rateClass)?.value;
+        const a = div.querySelector(amountClass)?.value;
+        const row = { reason };
+        if (r !== '' && !Number.isNaN(parseFloat(r))) row.rate = parseFloat(r);
+        if (a !== '' && !Number.isNaN(parseFloat(a))) row.amount = parseFloat(a);
+        if (row.rate != null || row.amount != null) out.push(row);
+      });
+      return out;
+    }
+
+    function round2(x) {
+      return Math.round(x * 100) / 100;
+    }
+
+    /** Coincideix amb PHP `round(x, 4)` quan preus amb IVA inclòs (FacturaE). */
+    function moneyRound(x, unitPricesIncludeVat) {
+      const p = unitPricesIncludeVat ? 10000 : 100;
+      return Math.round(x * p) / p;
+    }
+
+    function formatEur(n) {
+      if (n === null || Number.isNaN(n)) return '—';
+      return new Intl.NumberFormat('ca-ES', { style: 'currency', currency: 'EUR' }).format(n);
+    }
+
+    function resolveDiscPct(line, unitNet, qty, unitPricesIncludeVat) {
+      const vat = line.exempt ? 0 : (line.vat ?? 21);
+      const dm = line.discountMode;
+      const r = (x) => moneyRound(x, unitPricesIncludeVat);
+      if (dm === 'percent' && line.discount > 0) return Math.min(100, line.discount);
+      if (dm === 'amount' && line.discountAmount > 0) {
+        let amt = line.discountAmount;
+        if (unitPricesIncludeVat && vat > 0) amt = amt / (1 + vat / 100);
+        const base = r(qty * unitNet);
+        if (base <= 0) return null;
+        return Math.min(100, (amt / base) * 100);
+      }
+      return null;
+    }
+
+    function lineGross(qty, unitNet, discPct, unitPricesIncludeVat) {
+      const r = (x) => moneyRound(x, unitPricesIncludeVat);
+      let t = qty * unitNet;
+      if (discPct != null && discPct > 0) t -= r(t * discPct / 100);
+      return r(t);
+    }
+
+    function computeTotalsPreview(payload) {
+      const incVat = !!payload.unitPricesIncludeVat;
+      const r = (x) => moneyRound(x, incVat);
+      let sumGross = 0;
+      let sumVat = 0;
+      let sumIrpf = 0;
+      for (const line of payload.lines) {
+        let qty = line.quantity || 1;
+        if (Number.isNaN(qty) || qty < 0) qty = 1;
+        let unit = line.unitPrice;
+        if (Number.isNaN(unit)) unit = 0;
+        const exempt = line.exempt;
+        const vatRate = exempt ? 0 : (line.vat ?? 21);
+        if (!exempt && incVat && vatRate > 0) unit = r(unit / (1 + vatRate / 100));
+        const discPct = resolveDiscPct(line, unit, qty, incVat);
+        const g = lineGross(qty, unit, discPct, incVat);
+        sumGross += g;
+        if (!exempt && vatRate > 0) sumVat += r(g * vatRate / 100);
+        if (!exempt && line.irpf != null && !Number.isNaN(line.irpf) && line.irpf > 0) {
+          sumIrpf += r(g * line.irpf / 100);
+        }
+      }
+      sumGross = r(sumGross);
+      sumVat = r(sumVat);
+      sumIrpf = r(sumIrpf);
+
+      let genDisc = 0;
+      for (const d of payload.generalDiscounts || []) {
+        if (d.rate != null) genDisc += r(sumGross * d.rate / 100);
+        else if (d.amount != null) genDisc += r(d.amount);
+      }
+      genDisc = r(genDisc);
+      let genCharge = 0;
+      for (const c of payload.generalCharges || []) {
+        if (c.rate != null) genCharge += r(sumGross * c.rate / 100);
+        else if (c.amount != null) genCharge += r(c.amount);
+      }
+      genCharge = r(genCharge);
+
+      const baseNet = r(sumGross - genDisc + genCharge);
+      const total = r(baseNet + sumVat - sumIrpf);
+
+      return { sumGross, genDisc, genCharge, baseNet, sumVat, sumIrpf, total };
+    }
+
+    function refreshTotals() {
+      let payload;
+      try {
+        payload = buildPayload();
+      } catch (e) {
+        return;
+      }
+      document.body.classList.toggle('prices-iva', !!payload.unitPricesIncludeVat);
+      const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+      if (!payload.lines.length) {
+        set('t-base-lines', '—');
+        set('t-gen-disc', '—');
+        set('t-gen-charge', '—');
+        set('t-base-net', '—');
+        set('t-vat', '—');
+        set('t-irpf', '—');
+        set('t-total', '—');
+        return;
+      }
+      const t = computeTotalsPreview(payload);
+      set('t-base-lines', formatEur(t.sumGross));
+      set('t-gen-disc', formatEur(-t.genDisc));
+      set('t-gen-charge', formatEur(t.genCharge));
+      set('t-base-net', formatEur(t.baseNet));
+      set('t-vat', formatEur(t.sumVat));
+      set('t-irpf', formatEur(-t.sumIrpf));
+      set('t-total', formatEur(t.total));
+    }
+
+    const unitPricesIvaCb = document.getElementById('unit_prices_include_vat');
+    if (unitPricesIvaCb) {
+      unitPricesIvaCb.addEventListener('change', () => {
+        if (!unitPricesIvaCb.checked) {
+          try {
+            const u = new URL(window.location.href);
+            if (u.searchParams.has('iva')) {
+              u.searchParams.delete('iva');
+              const q = u.searchParams.toString();
+              history.replaceState(null, '', u.pathname + (q ? '?' + q : '') + u.hash);
+            }
+          } catch (err) {}
+        }
+      });
+    }
+
+    $('#invoice-form').addEventListener('input', refreshTotals);
+    $('#invoice-form').addEventListener('change', refreshTotals);
+
+    function buildPayload() {
+      const payType = $('#pay_type').value;
+      const payment = { type: payType };
+      if (payType !== 'none') {
+        const due = $('[name="pay_due"]').value;
+        if (due) payment.dueDate = due;
+        const amt = $('[name="pay_amount"]').value;
+        if (amt !== '' && !Number.isNaN(parseFloat(amt))) payment.amount = parseFloat(amt);
+        if (payType === 'transfer' || payType === 'direct_debit') {
+          payment.iban = $('[name="pay_iban"]').value.replace(/\s/g, '');
+        }
+      }
+
+      const includeBuyer = $('#include_buyer').checked;
+      const out = {
+        includeBuyer,
+        unitPricesIncludeVat: $('#unit_prices_include_vat').checked,
+        invoice: {
+          number: $('[name="inv_number"]').value.trim(),
+          series: $('[name="inv_series"]').value.trim(),
+          date: $('[name="inv_date"]').value,
+        },
+        seller: collectParty('seller', '#seller_type'),
+        lines: collectLines(),
+        generalDiscounts: collectAdjustments(discountsWrap, '.gd-reason', '.gd-rate', '.gd-amount'),
+        generalCharges: collectAdjustments(chargesWrap, '.gc-reason', '.gc-rate', '.gc-amount'),
+        payment,
+      };
+      if (includeBuyer) {
+        out.buyer = collectParty('buyer', '#buyer_type');
+      }
+      return out;
+    }
+
+    $('#invoice-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearErrors();
+      const payload = buildPayload();
+      if (!payload.lines.length) {
+        showErrors(['Afegeix almenys una línia amb descripció.']);
+        return;
+      }
+      if (payload.includeBuyer) {
+        const b = payload.buyer;
+        if (!b.taxNumber || !b.name || !b.address.street || !b.address.postalCode || !b.address.town || !b.address.province) {
+          showErrors(['Si inclous el receptor, omple NIF, nom/raó social i adreça completes.']);
+          return;
+        }
+        if (b.type === 'person' && (!b.firstSurname || b.firstSurname.trim() === '')) {
+          showErrors(['Persona física: indica almenys el primer cognom.']);
+          return;
+        }
+      }
+
+      try {
+        const res = await fetch('api/export.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (res.ok && ct.includes('application/xml')) {
+          const blob = await res.blob();
+          const dispo = res.headers.get('content-disposition') || '';
+          let fname = 'factura.xml';
+          const m = /filename="([^"]+)"/.exec(dispo);
+          if (m) fname = m[1];
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fname;
+          a.click();
+          URL.revokeObjectURL(url);
+        } else {
+          const data = await res.json().catch(() => ({}));
+          showErrors(data.errors || ['Resposta inesperada del servidor.']);
+        }
+      } catch (err) {
+        showErrors([err.message || 'Error de xarxa']);
+      }
+    });
+
+    $('#load-defaults').addEventListener('click', async () => {
+      try {
+        const res = await fetch('api/defaults.php');
+        const data = await res.json();
+        const s = data.seller;
+        if (s) {
+          $('#seller_type').value = s.type || 'company';
+          togglePersonFields('#seller_type', 'seller');
+          $('[name="seller_tax"]').value = s.taxNumber || '';
+          $('[name="seller_name"]').value = s.name || '';
+          if (s.firstSurname) $('[name="seller_first"]').value = s.firstSurname;
+          if (s.lastSurname) $('[name="seller_last"]').value = s.lastSurname;
+          $('[name="seller_trade"]').value = s.tradeName || '';
+          $('[name="seller_email"]').value = s.email || '';
+          const ad = s.address || {};
+          $('[name="seller_street"]').value = ad.street || '';
+          $('[name="seller_cp"]').value = ad.postalCode || '';
+          $('[name="seller_town"]').value = ad.town || '';
+          $('[name="seller_province"]').value = ad.province || '';
+          $('[name="seller_country"]').value = ad.countryCode || 'ESP';
+        }
+        if (data.invoice) {
+          $('[name="inv_number"]').value = data.invoice.number || '1';
+          $('[name="inv_series"]').value = data.invoice.series || 'A';
+          $('[name="inv_date"]').value = data.invoice.date || new Date().toISOString().slice(0, 10);
+        }
+      } catch (err) {
+        showErrors([err.message]);
+      }
+    });
+
+    // Init
+    const qp = new URLSearchParams(location.search);
+    if (qp.get('iva') === '1') {
+      $('#unit_prices_include_vat').checked = true;
+      document.body.classList.add('prices-iva');
+    }
+    linesBody.appendChild(lineRow({ description: 'Servei / producte', quantity: 1, unitPrice: 100, vat: 21 }));
+    $('[name="inv_date"]').value = new Date().toISOString().slice(0, 10);
+    refreshTotals();
+    fetch('api/defaults.php')
+      .then((r) => r.json())
+      .then((data) => {
+        const s = data.seller;
+        if (!s) return;
+        $('[name="seller_tax"]').value = s.taxNumber || '';
+        $('[name="seller_name"]').value = s.name || '';
+        $('[name="seller_trade"]').value = s.tradeName || '';
+        $('[name="seller_email"]').value = s.email || '';
+        const ad = s.address || {};
+        $('[name="seller_street"]').value = ad.street || '';
+        $('[name="seller_cp"]').value = ad.postalCode || '';
+        $('[name="seller_town"]').value = ad.town || '';
+        $('[name="seller_province"]').value = ad.province || '';
+        $('[name="seller_country"]').value = ad.countryCode || 'ESP';
+        if (data.invoice?.date) $('[name="inv_date"]').value = data.invoice.date;
+        refreshTotals();
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>
